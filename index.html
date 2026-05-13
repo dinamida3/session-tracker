@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Session Tracker Štoperica</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Session Tracker" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --card-2: #1f2937;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --line: #374151;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --blue: #3b82f6;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 55%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 24px 12px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 620px;
+    }
+
+    .card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.1;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin: 0 0 18px;
+      line-height: 1.45;
+    }
+
+    label {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #020617;
+      color: var(--text);
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 16px;
+      outline: none;
+      margin-bottom: 18px;
+    }
+
+    input:focus { border-color: var(--blue); }
+
+    .timer {
+      font-size: clamp(44px, 13vw, 72px);
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 1px;
+      padding: 18px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status {
+      text-align: center;
+      color: var(--muted);
+      margin-bottom: 18px;
+      min-height: 20px;
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 14px;
+      color: white;
+      padding: 14px 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .start { background: var(--green); }
+    .pause { background: var(--yellow); }
+    .finish { background: var(--red); }
+    .secondary { background: var(--card-2); }
+    .blue { background: var(--blue); }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0 0 12px;
+    }
+
+    .current-log, .history-item {
+      border: 1px solid var(--line);
+      background: rgba(31, 41, 55, 0.45);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .log-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 8px 0;
+      font-size: 14px;
+    }
+
+    .log-row:last-child { border-bottom: none; }
+
+    .log-type { color: var(--muted); }
+    .log-time { font-variant-numeric: tabular-nums; }
+
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .history-name {
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .history-total {
+      color: var(--green);
+      font-weight: 700;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 18px 0;
+    }
+
+    @media (max-width: 420px) {
+      .buttons { grid-template-columns: 1fr; }
+      .card { padding: 18px; border-radius: 18px; }
+      h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="card">
+      <h1>Session Tracker</h1>
+      <p class="subtitle">Meri samo aktivno vreme rada. Svaki start, pauza, nastavak i kraj se upisuju u log.</p>
+
+      <label for="sessionName">Naziv ciklusa</label>
+      <input id="sessionName" type="text" value="Raspremanje" placeholder="Npr. Raspremanje, učenje, trening..." />
+
+      <div class="timer" id="timer">00:00:00</div>
+      <div class="status" id="status">Spremno za početak</div>
+
+      <div class="buttons">
+        <button class="start" id="startBtn">Start / Nastavi</button>
+        <button class="pause" id="pauseBtn" disabled>Pauza</button>
+        <button class="finish" id="finishBtn" disabled>Završi session</button>
+        <button class="secondary" id="resetBtn">Reset trenutnog</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <p class="section-title">Trenutni log</p>
+      <div id="currentLog" class="empty">Još nema zapisa.</div>
+    </section>
+
+    <section class="card">
+      <p class="section-title">Završeni session-i</p>
+      <div class="buttons" style="margin-bottom: 14px;">
+        <button class="blue" id="exportBtn">Export za Excel</button>
+        <button class="blue" id="exportPdfBtn">Export PDF</button>
+        <button class="secondary" id="clearHistoryBtn">Obriši istoriju</button>
+      </div>
+      <div id="history"></div>
+    </section>
+  </main>
+
+  <script>
+    const timerEl = document.getElementById('timer');
+    const statusEl = document.getElementById('status');
+    const sessionNameEl = document.getElementById('sessionName');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const finishBtn = document.getElementById('finishBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const currentLogEl = document.getElementById('currentLog');
+    const historyEl = document.getElementById('history');
+    const exportBtn = document.getElementById('exportBtn');
+    const exportPdfBtn = document.getElementById('exportPdfBtn');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+    let currentSession = JSON.parse(localStorage.getItem('currentSession')) || null;
+    let history = JSON.parse(localStorage.getItem('sessionHistory')) || [];
+    let tickInterval = null;
+
+    function nowIso() {
+      return new Date().toISOString();
+    }
+
+    function formatClock(iso) {
+      return new Date(iso).toLocaleTimeString('sr-RS', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function formatDateTime(iso) {
+      return new Date(iso).toLocaleString('sr-RS', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function formatDateOnly(iso) {
+      return new Date(iso).toLocaleDateString('sr-RS', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+    }
+
+    function formatDuration(ms) {
+      const totalSeconds = Math.floor(ms / 1000);
+      const h = Math.floor(totalSeconds / 3600);
+      const m = Math.floor((totalSeconds % 3600) / 60);
+      const s = totalSeconds % 60;
+      return [h, m, s].map(n => String(n).padStart(2, '0')).join(':');
+    }
+
+    function formatDurationHoursMinutes(ms) {
+      if (ms === null || ms === undefined || ms < 0) return '';
+      const totalMinutes = Math.floor(ms / 60000);
+      const h = Math.floor(totalMinutes / 60);
+      const m = totalMinutes % 60;
+
+      if (totalMinutes === 0) return '0';
+      if (h === 0) return `${m}min`;
+      if (m === 0) return `${h}h`;
+      return `${h}h ${String(m).padStart(2, '0')}min`;
+    }
+
+    function getEventDurationMs(events, index) {
+      const current = events[index];
+      const previous = events[index - 1];
+      if (!current) return null;
+
+      if (current.type === 'Start' || current.type === 'Nastavak') {
+        return 0;
+      }
+
+      if ((current.type === 'Pauza' || current.type === 'Kraj') && previous && (previous.type === 'Start' || previous.type === 'Nastavak')) {
+        return new Date(current.iso).getTime() - new Date(previous.iso).getTime();
+      }
+
+      return 0;
+    }
+
+    function calculateActiveMs(session) {
+      if (!session) return 0;
+      let total = session.activeMs || 0;
+      if (session.isRunning && session.lastStartIso) {
+        total += Date.now() - new Date(session.lastStartIso).getTime();
+      }
+      return total;
+    }
+
+    function save() {
+      if (currentSession) {
+        localStorage.setItem('currentSession', JSON.stringify(currentSession));
+      } else {
+        localStorage.removeItem('currentSession');
+      }
+      localStorage.setItem('sessionHistory', JSON.stringify(history));
+    }
+
+    function updateTimer() {
+      timerEl.textContent = formatDuration(calculateActiveMs(currentSession));
+    }
+
+    function setTicking() {
+      clearInterval(tickInterval);
+      if (currentSession && currentSession.isRunning) {
+        tickInterval = setInterval(updateTimer, 500);
+      }
+    }
+
+    function renderButtons() {
+      const hasSession = !!currentSession;
+      const running = hasSession && currentSession.isRunning;
+
+      startBtn.disabled = running;
+      pauseBtn.disabled = !running;
+      finishBtn.disabled = !hasSession;
+      resetBtn.disabled = !hasSession;
+
+      if (!hasSession) statusEl.textContent = 'Spremno za početak';
+      if (hasSession && running) statusEl.textContent = 'Merenje je aktivno';
+      if (hasSession && !running) statusEl.textContent = 'Pauzirano — vreme se trenutno ne meri';
+    }
+
+    function renderCurrentLog() {
+      if (!currentSession || currentSession.events.length === 0) {
+        currentLogEl.className = 'empty';
+        currentLogEl.textContent = 'Još nema zapisa.';
+        return;
+      }
+
+      currentLogEl.className = 'current-log';
+      currentLogEl.innerHTML = currentSession.events.map(event => `
+        <div class="log-row">
+          <span class="log-type">${event.type}</span>
+          <span class="log-time">${formatClock(event.iso)}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderHistory() {
+      if (!history.length) {
+        historyEl.innerHTML = '<div class="empty">Nema završenih session-a.</div>';
+        return;
+      }
+
+      historyEl.innerHTML = history.map(session => `
+        <div class="history-item">
+          <div class="history-top">
+            <div>
+              <div class="history-name">${escapeHtml(session.name)}</div>
+              <div class="small">${formatDateTime(session.createdIso)} — ${formatDateTime(session.finishedIso)}</div>
+            </div>
+            <div class="history-total">${formatDuration(session.totalActiveMs)}</div>
+          </div>
+          <div>
+            ${session.events.map(event => `
+              <div class="log-row">
+                <span class="log-type">${event.type}</span>
+                <span class="log-time">${formatClock(event.iso)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function render() {
+      updateTimer();
+      renderButtons();
+      renderCurrentLog();
+      renderHistory();
+      setTicking();
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function startSession() {
+      const time = nowIso();
+      const name = sessionNameEl.value.trim() || 'Neimenovan session';
+
+      if (!currentSession) {
+        currentSession = {
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+          name,
+          createdIso: time,
+          activeMs: 0,
+          lastStartIso: time,
+          isRunning: true,
+          events: [{ type: 'Start', iso: time }]
+        };
+      } else {
+        currentSession.name = name;
+        currentSession.lastStartIso = time;
+        currentSession.isRunning = true;
+        currentSession.events.push({ type: 'Nastavak', iso: time });
+      }
+
+      save();
+      render();
+    }
+
+    function pauseSession() {
+      if (!currentSession || !currentSession.isRunning) return;
+
+      const time = nowIso();
+      currentSession.activeMs += Date.now() - new Date(currentSession.lastStartIso).getTime();
+      currentSession.lastStartIso = null;
+      currentSession.isRunning = false;
+      currentSession.events.push({ type: 'Pauza', iso: time });
+
+      save();
+      render();
+    }
+
+    function finishSession() {
+      if (!currentSession) return;
+
+      const time = nowIso();
+      if (currentSession.isRunning && currentSession.lastStartIso) {
+        currentSession.activeMs += Date.now() - new Date(currentSession.lastStartIso).getTime();
+      }
+
+      currentSession.isRunning = false;
+      currentSession.finishedIso = time;
+      currentSession.totalActiveMs = currentSession.activeMs;
+      currentSession.events.push({ type: 'Kraj', iso: time });
+
+      history.unshift(currentSession);
+      currentSession = null;
+
+      save();
+      render();
+    }
+
+    function resetCurrent() {
+      if (!currentSession) return;
+      const ok = confirm('Da li želiš da obrišeš samo trenutni nezavršeni session?');
+      if (!ok) return;
+      currentSession = null;
+      save();
+      render();
+    }
+
+    function clearHistory() {
+      if (!history.length) return;
+      const ok = confirm('Da li želiš da obrišeš celu istoriju završenih session-a?');
+      if (!ok) return;
+      history = [];
+      save();
+      render();
+    }
+
+    function exportCsv() {
+      if (!history.length) {
+        alert('Nema završenih session-a za export.');
+        return;
+      }
+
+      const rows = [
+        ['Session', 'Dogadjaj', 'Vreme dogadjaja', 'Vreme trajanja dogadjaja', 'Ukupno aktivno vreme', 'Datum pocetka', 'Datum kraja']
+      ];
+
+      history.forEach(session => {
+        session.events.forEach((event, index) => {
+          const durationMs = getEventDurationMs(session.events, index);
+
+          rows.push([
+            session.name,
+            event.type,
+            formatClock(event.iso),
+            formatDurationHoursMinutes(durationMs),
+            formatDuration(session.totalActiveMs),
+            formatDateOnly(session.createdIso),
+            formatDateOnly(session.finishedIso)
+          ]);
+        });
+      });
+
+      const separator = ';';
+      const csvBody = rows
+        .map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(separator))
+        .join('\n');
+
+      const csv = '\uFEFFsep=;\n' + csvBody;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'session-tracker-log-excel.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportPdf() {
+      if (!history.length) {
+        alert('Nema završenih session-a za PDF export.');
+        return;
+      }
+
+      const generatedAt = new Date().toLocaleString('sr-RS', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      const tableRows = history.flatMap(session => {
+        return session.events.map((event, index) => {
+          const durationMs = getEventDurationMs(session.events, index);
+          return `
+            <tr>
+              <td>${escapeHtml(session.name)}</td>
+              <td>${escapeHtml(event.type)}</td>
+              <td>${formatClock(event.iso)}</td>
+              <td>${formatDurationHoursMinutes(durationMs)}</td>
+              <td>${formatDuration(session.totalActiveMs)}</td>
+              <td>${formatDateOnly(session.createdIso)}</td>
+              <td>${formatDateOnly(session.finishedIso)}</td>
+            </tr>
+          `;
+        }).join('');
+      }).join('');
+
+      const reportHtml = `
+        <!DOCTYPE html>
+        <html lang="sr">
+        <head>
+          <meta charset="UTF-8" />
+          <title>Session Tracker PDF</title>
+          <style>
+            body {
+              font-family: Arial, sans-serif;
+              color: #111827;
+              margin: 28px;
+            }
+
+            h1 {
+              margin: 0 0 6px;
+              font-size: 24px;
+            }
+
+            .meta {
+              color: #6b7280;
+              font-size: 12px;
+              margin-bottom: 18px;
+            }
+
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 11px;
+            }
+
+            th, td {
+              border: 1px solid #d1d5db;
+              padding: 7px 6px;
+              text-align: left;
+              vertical-align: top;
+            }
+
+            th {
+              background: #f3f4f6;
+              font-weight: 700;
+            }
+
+            tr:nth-child(even) td {
+              background: #fafafa;
+            }
+
+            @media print {
+              body { margin: 14mm; }
+              button { display: none; }
+              table { page-break-inside: auto; }
+              tr { page-break-inside: avoid; page-break-after: auto; }
+              thead { display: table-header-group; }
+            }
+          </style>
+        </head>
+        <body>
+          <h1>Session Tracker izveštaj</h1>
+          <div class="meta">Generisano: ${generatedAt}</div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Session</th>
+                <th>Dogadjaj</th>
+                <th>Vreme dogadjaja</th>
+                <th>Vreme trajanja dogadjaja</th>
+                <th>Ukupno aktivno vreme</th>
+                <th>Datum pocetka</th>
+                <th>Datum kraja</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRows}
+            </tbody>
+          </table>
+
+          <script>
+            window.onload = function() {
+              window.print();
+            };
+          <\/script>
+        </body>
+        </html>
+      `;
+
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        alert('Browser je blokirao popup. Dozvoli popup za ovu stranicu pa probaj ponovo.');
+        return;
+      }
+
+      printWindow.document.open();
+      printWindow.document.write(reportHtml);
+      printWindow.document.close();
+    }
+
+    startBtn.addEventListener('click', startSession);
+    pauseBtn.addEventListener('click', pauseSession);
+    finishBtn.addEventListener('click', finishSession);
+    resetBtn.addEventListener('click', resetCurrent);
+    exportBtn.addEventListener('click', exportCsv);
+    exportPdfBtn.addEventListener('click', exportPdf);
+    clearHistoryBtn.addEventListener('click', clearHistory);
+
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
